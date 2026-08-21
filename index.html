@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#183d24">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Plant OS">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<title>Samit's Plant OS 🌿</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+</head>
+<body>
+<header>
+  <h1>🌿 Samit's Plant OS</h1>
+  <p>My plants. My rules. My jungle.</p>
+  <div id="connectionStatus" class="connection-status"><span class="connection-dot"></span><span id="connectionText">Connecting…</span></div>
+</header>
+
+<div class="container">
+  <div class="stats">
+    <div class="stat"><div class="stat-number" id="totalPlants">0</div><div class="stat-label">🌱 Bitki</div></div>
+    <div class="stat"><div class="stat-number" id="healthyPlants">0</div><div class="stat-label">💚 Sağlam</div></div>
+    <div class="stat"><div class="stat-number" id="waterPlants">0</div><div class="stat-label">💧 Su istəyir</div></div>
+    <div class="stat"><div class="stat-number" id="problemPlants">0</div><div class="stat-label">⚠️ Problemli</div></div>
+  </div>
+
+  <div class="controls">
+    <input type="text" id="search" placeholder="🔍 Bitkilərində axtar..." oninput="renderPlants()">
+    <button class="primary" onclick="openAddModal()">➕ Bitki əlavə et</button>
+    <button class="fertilizer-button" onclick="openFertilizerModal()">🧪 Gübrə</button>
+  </div>
+
+  <div class="smart-bar">
+    <div class="smart-title">🧠 Bitki idarəetməsi</div>
+    <div class="filters">
+      <select id="statusFilter" onchange="renderPlants()">
+        <option value="all">Bütün statuslar</option><option value="healthy">💚 Sağlam</option>
+        <option value="warning">🟡 Nəzarət lazımdır</option><option value="problem">🔴 Problemli</option>
+      </select>
+      <select id="careFilter" onchange="renderPlants()">
+        <option value="all">Bütün bitkilər</option><option value="water">💧 Su vaxtı çatanlar</option>
+        <option value="fertilizer">🧪 Gübrə vaxtı çatanlar</option><option value="attention">⚠️ Diqqət tələb edənlər</option>
+      </select>
+    </div>
+  </div>
+
+  <div id="careAlerts" class="care-alerts"></div>
+  <div id="plants" class="plants"><div class="empty">🌿 Yüklənir...</div></div>
+
+  <div class="section">
+    <h2>💾 Məlumatların ehtiyat nüsxəsi</h2>
+    <p>Bitkilərini və şəkillərini backup edə bilərsən.</p>
+    <div class="backup">
+      <button class="export" onclick="exportPlants()">📥 Export</button>
+      <button class="import" onclick="document.getElementById('fileInput').click()">📤 Import</button>
+      <button class="danger" onclick="deleteAllPlants()">🗑️ Hamısını sil</button>
+    </div>
+    <input type="file" id="fileInput" accept=".json,application/json" style="display:none" onchange="importPlants(event)">
+  </div>
+</div>
+
+<footer class="site-footer">
+  <div class="footer-title">🌿 Samit's Plant OS</div>
+  <div>Yaradıcısı: <strong>İslamov Samit</strong></div>
+  <div class="footer-contact">Problem və ya təklif? <a href="https://wa.me/994512307293" target="_blank" rel="noopener noreferrer">💬 WhatsApp ilə əlaqə saxla</a></div>
+</footer>
+
+<div class="modal-overlay" id="plantModal" onclick="handleModalClick(event)">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header"><h2 id="modalTitle">🌱 Yeni bitki əlavə et</h2><button class="close-modal-button" onclick="closePlantModal()">×</button></div>
+    <div class="modal-body">
+      <input type="hidden" id="editingId">
+      <div class="form-grid">
+        <div><label class="form-label">Bitkinin adı</label><input id="plantName" placeholder="Məsələn: Monstera Albo"></div>
+        <div><label class="form-label">Vəziyyəti</label><select id="plantStatus"><option value="healthy">💚 Sağlam</option><option value="warning">🟡 Nəzarət lazımdır</option><option value="problem">🔴 Problemli</option></select></div>
+        <div><label class="form-label">Son suvarma</label><input type="date" id="lastWater"></div>
+        <div><label class="form-label">İşıq</label><select id="light"><option>Parlaq dolayı işıq</option><option>Birbaşa günəş</option><option>Orta işıq</option><option>Aşağı işıq</option></select></div>
+        <div class="full"><label class="form-label">Qeyd</label><input id="plantNote" placeholder="Məsələn: Yeni yarpaq çıxarır"></div>
+        <div class="full"><label class="form-label">📷 Bitkinin şəkli</label><div class="photo-upload"><strong>Bitkinin fotosunu seç</strong><br><br><input type="file" id="plantImage" accept="image/*" onchange="previewImage(event)"><br><img id="photoPreview" class="photo-preview" alt="Foto önizləmə"><br><button type="button" class="remove-photo" onclick="removePhoto()">🗑️ Şəkli sil</button></div></div>
+      </div>
+    </div>
+    <div class="modal-footer"><button class="cancel" onclick="closePlantModal()">Ləğv et</button><button class="primary" id="saveButton" onclick="savePlant()">🌱 Bitkini əlavə et</button></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="fertilizerModal" onclick="handleFertilizerModalClick(event)">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header"><h2>🧪 Gübrə kalkulyatoru</h2><button class="close-modal-button" onclick="closeFertilizerModal()">×</button></div>
+    <div class="modal-body">
+      <div class="fertilizer-box">
+        <div class="fertilizer-grid">
+          <div><label class="form-label">Gübrə növü</label><select id="fertilizerType" onchange="fertilizerTypeChanged()"><option value="npk">NPK gübrəsi</option><option value="other">Digər gübrə</option></select></div>
+          <div id="npkContainer"><label class="form-label">NPK gübrəsi</label><select id="npkType" onchange="updatePlantDoseHint()"></select></div>
+        </div>
+        <div class="tip" id="plantDoseHint">🌿 Bitkini seçdikdə sistem uyğun dozanı göstərəcək.</div>
+        <div class="custom-dose" id="customDose"><strong>📏 Öz gübrə dozanı təyin et</strong><p>Məsələn: <b>2 L suya 5 g</b></p><div class="fertilizer-grid"><div><label class="form-label">Referens su (L)</label><input type="number" id="customWater" placeholder="2" min="0.01" step="0.1"></div><div><label class="form-label">Gübrə (g)</label><input type="number" id="customFertilizer" placeholder="5" min="0.01" step="0.1"></div></div></div>
+        <br><label class="form-label">🌿 Bitki</label><select id="fertilizerPlant" onchange="updatePlantDoseHint()"><option value="">Bitki seç — doza tövsiyəsi görünsün</option></select>
+        <br><br><label class="form-label">💧 İstifadə edəcəyin su (L)</label><input type="number" id="targetWater" placeholder="Məsələn: 4" min="0.01" step="0.1">
+        <br><br><button class="primary" onclick="calculateFertilizer()">🧮 Hesabla</button>
+        <div id="fertilizerResult" class="fertilizer-result"></div>
+      </div>
+    </div>
+    <div class="modal-footer"><button class="cancel" onclick="closeFertilizerModal()">Bağla</button></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="profileModal" onclick="profileOutside(event)">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header"><h2 id="profileTitle">🌿 Bitki profili</h2><button class="close-modal-button" onclick="closeProfile()">×</button></div>
+    <div class="modal-body" id="profileBody"></div>
+    <div class="modal-footer"><button class="cancel" onclick="closeProfile()">Bağla</button></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="problemModal" onclick="problemOutside(event)">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header"><h2>🐛 Problem və müalicə</h2><button class="close-modal-button" onclick="closeProblem()">×</button></div>
+    <div class="modal-body">
+      <input type="hidden" id="problemPlantId">
+      <label class="form-label">Problem</label><select id="problemType"><option>🐜 Trips</option><option>🪰 Fungus gnat</option><option>🐛 Mealybug</option><option>🍂 Yarpaq saralması</option><option>🔥 Yarpaq yanığı</option><option>💧 Həddindən artıq suvarma</option><option>☀️ Günəş yanığı</option><option>🦠 Göbələk</option><option>✏️ Digər</option></select>
+      <br><br><label class="form-label">Müalicə / qeyd</label><input id="problemTreatment" placeholder="Məsələn: zərərverici üçün müalicə tətbiq edildi">
+      <br><br><label><input type="checkbox" id="problemResolved"> Problem artıq həll olunub</label>
+    </div>
+    <div class="modal-footer"><button class="cancel" onclick="closeProblem()">Ləğv et</button><button class="primary" onclick="saveProblem()">💾 Yadda saxla</button></div>
+  </div>
+</div>
+
+<div class="image-modal" id="imageModal" onclick="closeImage()"><span class="close-image">×</span><img id="modalImage" alt="Bitki şəkli" onclick="event.stopPropagation()"></div>
+<script src="app.js"></script>
+</body>
+</html>
