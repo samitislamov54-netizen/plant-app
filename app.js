@@ -391,38 +391,54 @@ async function exportPlants(){
   const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=`samits-plant-backup-${todayISO()}.json`;document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-async function commitInChunks(items){
-  const chunkSize=450;
-  for(let i=0;i<items.length;i+=chunkSize){
-    const batch=db.batch();
-    items.slice(i,i+chunkSize).forEach(p=>batch.set(plantsCollection.doc(String(p.id)),p));
-    await batch.commit();
-  }
-}
 async function importPlants(e){
   const file=e.target.files[0];if(!file)return;
-  const r=new FileReader();
-  r.onload=async x=>{
+  const reader=new FileReader();
+  reader.onload=async event=>{
     try{
-      const imported=JSON.parse(x.target.result);if(!Array.isArray(imported))throw new Error("invalid");
-      const replace=confirm("Backup mövcud bitkiləri ƏVƏZ ETSİN?\n\nOK = Əvəz et\nCancel = Mövcud bitkilərə əlavə et");
-      if(replace){
-        const ids=plants.map(p=>p.id);
-        for(const id of ids)await deleteFirestoreDoc(id);
-        await commitInChunks(imported);
-      }else{
-        const additions=imported.map(p=>{
-          const copy={...p};
-          if(plants.some(x=>x.id===copy.id))copy.id=Date.now()+Math.floor(Math.random()*100000);
-          return copy;
+      const imported=JSON.parse(event.target.result);
+      if(!Array.isArray(imported)||!imported.length)throw new Error("Backup boşdur və ya JSON massiv formatında deyil.");
+      if(imported.length>450)throw new Error("Backup-da 450-dən çox bitki var. Faylı hissələrə bölmək lazımdır.");
+      const seen=new Set();
+      imported.forEach((p,index)=>{
+        if(!p||typeof p!=="object"||Array.isArray(p))throw new Error((index+1)+". bitkinin məlumat strukturu yanlışdır.");
+        if(p.id===undefined||p.id===null)throw new Error((index+1)+". bitkinin ID-si yoxdur.");
+        const id=String(p.id);
+        if(seen.has(id))throw new Error("Backup-da təkrarlanan bitki ID-si var: "+id);
+        seen.add(id);
+        const bytes=new Blob([JSON.stringify(p)]).size;
+        if(bytes>900*1024)throw new Error('"'+(p.name||("Bitki "+(index+1)))+'" məlumatı çox böyükdür ('+(bytes/1024).toFixed(0)+' KB). Şəkli ayrıca saxlamaq lazımdır.');
+      });
+      const replace=confirm("Backup mövcud bitkiləri ƏVƏZ ETSİN?\\n\\nOK = Əvəz et\\nCancel = Mövcud bitkilərə əlavə et");
+      const batch=db.batch();
+      let items=imported.map(p=>({...p}));
+      if(!replace){
+        const used=new Set(plants.map(p=>String(p.id)));
+        items=items.map(p=>{
+          if(used.has(String(p.id))){
+            let id;
+            do{id=String(Date.now())+Math.floor(Math.random()*1000000);}while(used.has(id));
+            p.id=Number(id);
+          }
+          used.add(String(p.id));
+          return p;
         });
-        await commitInChunks(additions);
+      }else{
+        const incoming=new Set(items.map(p=>String(p.id)));
+        plants.forEach(p=>{if(!incoming.has(String(p.id)))batch.delete(plantsCollection.doc(String(p.id)));});
       }
-      alert("✅ Backup uğurla yükləndi!");
-    }catch(err){console.error(err);alert("❌ Backup faylı düzgün deyil və ya Firestore əməliyyatı uğursuz oldu.");}
+      items.forEach(p=>batch.set(plantsCollection.doc(String(p.id)),p));
+      await batch.commit();
+      alert("✅ Backup uğurla yükləndi! "+items.length+" bitki "+(replace?"bərpa edildi.":"əlavə edildi."));
+    }catch(err){
+      console.error("Backup import error:",err);
+      const code=err.code?(" ["+err.code+"]"):"";
+      alert("❌ Backup yüklənmədi."+code+"\\n\\n"+(err.message||"Naməlum xəta"));
+    }
     e.target.value="";
   };
-  r.readAsText(file);
+  reader.onerror=()=>{alert("❌ Backup faylı oxuna bilmədi.");e.target.value="";};
+  reader.readAsText(file);
 }
 async function deleteAllPlants(){
   if(!plants.length){alert("Silmək üçün bitki yoxdur.");return;}
