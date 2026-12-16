@@ -4,14 +4,48 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Samit's Plant OS 🌿</title>
-<link rel="stylesheet" href="style.css?v=botanical-v1">
+<link rel="stylesheet" href="style.css?v=auth-v1">
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 </head>
 <body>
+
+<!-- AUTHENTICATION GATE -->
+<section id="authScreen" class="auth-screen">
+  <div class="auth-card">
+    <div class="auth-brand">🌿</div>
+    <p class="auth-eyebrow">SAMIT'S PLANT OS</p>
+    <h1 id="authTitle">Xoş gəlmisən</h1>
+    <p class="auth-subtitle" id="authSubtitle">Bitkilərini idarə etmək üçün hesabına daxil ol.</p>
+    <form id="authForm" onsubmit="handleAuthSubmit(event)">
+      <div id="displayNameField" class="auth-field" style="display:none">
+        <label for="authName">Ad və soyad</label>
+        <input id="authName" type="text" autocomplete="name" placeholder="Adın">
+      </div>
+      <div class="auth-field">
+        <label for="authEmail">E-poçt</label>
+        <input id="authEmail" type="email" autocomplete="email" placeholder="name@example.com" required>
+      </div>
+      <div class="auth-field">
+        <label for="authPassword">Şifrə</label>
+        <input id="authPassword" type="password" autocomplete="current-password" minlength="6" placeholder="Ən azı 6 simvol" required>
+      </div>
+      <p id="authMessage" class="auth-message" role="status"></p>
+      <button id="authSubmit" class="auth-submit" type="submit">Daxil ol</button>
+    </form>
+    <button id="authModeToggle" class="auth-link" type="button" onclick="toggleAuthMode()">Hesabın yoxdur? Qeydiyyatdan keç</button>
+    <button class="auth-link muted" type="button" onclick="resetPassword()">Şifrəni unutmusansa?</button>
+    <p class="auth-privacy">🔒 Bitkilərin yalnız sənin hesabında saxlanılır.</p>
+  </div>
+</section>
+
+<div id="appShell" style="display:none">
+
 <header><h1>🌿 Samit's Plant OS</h1></header>
 
 <div class="container">
+<div class="account-bar"><span>👤 <strong id="currentUserLabel"></strong></span><button type="button" onclick="logoutUser()">Çıxış</button></div>
 <div class="top-tools">
 <button class="tool-btn" id="notifBtn" onclick="togglePanel('notif')">🔔 Bildirişlər<span class="badge" id="notifBadge">0</span></button>
 <button class="tool-btn" id="statsBtn" onclick="togglePanel('stats')">📊 Statistika</button>
@@ -74,6 +108,7 @@
 <div>Yaradıcısı: <strong>İslamov Samit</strong></div>
 <div class="footer-contact">Problem və ya təklif? <a href="https://wa.me/994512302793" target="_blank">💬 WhatsApp ilə əlaqə saxla</a></div>
 </footer>
+</div>
 
 <!-- ADD / EDIT MODAL -->
 <div class="modal-overlay" id="plantModal" onclick="handleModalClick(event)">
@@ -164,6 +199,6 @@
 <!-- IMAGE VIEWER -->
 <div class="image-modal" id="imageModal" onclick="closeImage()"><span class="close-image">×</span><img id="modalImage" onclick="event.stopPropagation()"></div>
 
-<script src="app.js?v=plantos-v2"></script>
+<script src="app.js?v=auth-v1"></script>
 </body>
 </html>
