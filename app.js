@@ -61,7 +61,7 @@ async function deleteFirestoreDoc(id){
   catch(e){console.error("Firestore delete error:",e);alert("⚠️ Bitki silinmədi. Firestore Security Rules-u yoxla.");return false;}
 }
 
-function openAddModal(){clearForm();document.getElementById("modalTitle").textContent="🌱 Yeni bitki əlavə et";document.getElementById("saveButton").textContent="🌱 Bitkini əlavə et";showModal("plantModal");}
+function openAddModal(){clearForm();document.getElementById("modalTitle").textContent="🌱 Yeni bitki əlavə et";document.getElementById("saveButton").textContent="🌱 Bitkini əlavə et";document.getElementById("deleteButton").style.display="none";showModal("plantModal");}
 function closePlantModal(){hideModal("plantModal");clearForm();}
 function handleModalClick(e){if(e.target.id==="plantModal")closePlantModal();}
 
@@ -116,7 +116,7 @@ async function savePlant(){
   let p=editingId?plants.find(x=>x.id===Number(editingId)):null;
   if(editingId&&!p){alert("Bitki tapılmadı. Məlumatlar yenidən yüklənir.");return;}
   const data={name,status:document.getElementById("plantStatus").value,lastWater:document.getElementById("lastWater").value,light:document.getElementById("light").value,note:document.getElementById("plantNote").value.trim(),image:currentImage};
-  if(p){Object.assign(p,data);}
+  if(p){Object.assign(p,data);syncProblemStatus(p);}
   else {
     p={id:Date.now(),...data,history:[]};
     logEvent(p,"created","🌱 Bitki əlavə edildi");
@@ -135,14 +135,26 @@ function editPlant(id){
   const prev=document.getElementById("photoPreview");
   if(p.image){prev.src=p.image;prev.style.display="inline-block"}else{prev.src="";prev.style.display="none"}
   document.getElementById("modalTitle").textContent="✏️ Bitkini redaktə et";
-  document.getElementById("saveButton").textContent="💾 Dəyişiklikləri yadda saxla";showModal("plantModal");
+  document.getElementById("saveButton").textContent="💾 Dəyişiklikləri yadda saxla";
+  document.getElementById("deleteButton").style.display="inline-flex";
+  showModal("plantModal");
+}
+async function deleteFromModal(){const id=Number(document.getElementById("editingId").value);if(!id)return;closePlantModal();await deletePlant(id);}
+function syncProblemStatus(p){
+  const active=(p.problems||[]).some(x=>!x.resolved);
+  if(active){if(p.status!=="problem")p.statusBeforeProblem=p.status||"healthy";p.status="problem";}
+  else if(p.status==="problem"){p.status=p.statusBeforeProblem||"warning";delete p.statusBeforeProblem;}
 }
 
-async function waterPlant(id){
+async async function waterPlant(id){
   const p=plants.find(x=>x.id===id);if(!p)return;
   p.lastWater=todayISO();logEvent(p,"water","💧 Suvarıldı");
-  await writePlant(p,"Suvarma");
-  renderPlants();
+  const ok=await writePlant(p,"Suvarma");if(ok)renderPlants();
+}
+async function fertilizePlant(id){
+  const p=plants.find(x=>x.id===id);if(!p)return;
+  p.lastFertilizer=todayISO();logEvent(p,"fertilizer","🧪 Gübrə verildi");
+  const ok=await writePlant(p,"Gübrələmə");if(ok)renderPlants();
 }
 
 async function deletePlant(id){
@@ -160,15 +172,15 @@ function renderPlants(){
   if(cf==="fertilizer")filtered=filtered.filter(plantFertilizerDue);
   if(cf==="attention")filtered=filtered.filter(plantNeedsAttention);
   c.innerHTML="";
-  if(!filtered.length){c.innerHTML=plants.length?'<div class="empty">🌱 Bu filtrə uyğun bitki tapılmadı.</div>':'<div class="empty">🌱 Hələ bitki yoxdur.<br><br>Yuxarıdakı <strong>+ Bitki əlavə et</strong> düyməsindən ilk bitkini əlavə et.</div>';updateStats();renderCareAlerts();return;}
+  if(!filtered.length){c.innerHTML=plants.length?'<div class="empty">🌱 Bu filtrə uyğun bitki tapılmadı.</div>':'<div class="empty">🌱 Hələ bitki yoxdur.<br><br>Yuxarıdakı <strong>+ Bitki əlavə et</strong> düyməsindən ilk bitkini əlavə et.</div>';updateStats();renderCareAlerts();renderGlobalAchievements();return;}
   filtered.forEach(p=>{
     const st=p.status==="healthy"?["💚 Sağlam","green"]:p.status==="warning"?["🟡 Nəzarət lazımdır","yellow"]:["🔴 Problemli","red"];
     const ds=daysSince(p.lastWater);
     const wt=p.lastWater?(ds===0?"Bu gün sulanıb 💧":ds===1?"Dünən sulanıb 💧":ds+" gün əvvəl sulanıb 💧"):"Tarix qeyd edilməyib";
     const photo=p.image?`<img class="plant-photo" alt="${escapeHTML(p.name)}" src="${p.image}" onclick="openImageById(${p.id})">`:'<div class="no-photo">🌿</div>';
-    c.innerHTML+=`<div class="plant">${photo}<div class="plant-content"><h3>${escapeHTML(p.name)}</h3><div class="status ${st[1]}">${st[0]}</div><div class="info">💧 ${wt}<br>🧪 ${p.lastFertilizer?daysSince(p.lastFertilizer)+" gün əvvəl":"Qeyd yoxdur"}<br>☀️ ${escapeHTML(p.light||"Qeyd yoxdur")}<br>📝 ${escapeHTML(p.note||"Qeyd yoxdur")}</div><div class="actions"><button class="water" onclick="waterPlant(${p.id})">💧 Suladım</button><button class="edit" aria-label="Redaktə et" onclick="editPlant(${p.id})">✏️</button><button class="delete" aria-label="Sil" onclick="deletePlant(${p.id})">🗑️</button><button class="primary" aria-label="Profil" onclick="openProfile(${p.id})">👤</button></div></div></div>`;
+    c.innerHTML+=`<div class="plant">${photo}<div class="plant-content"><h3>${escapeHTML(p.name)}</h3><div class="status ${st[1]}">${st[0]}</div><div class="info">💧 ${wt}<br>🧪 ${p.lastFertilizer?daysSince(p.lastFertilizer)+" gün əvvəl":"Qeyd yoxdur"}<br>☀️ ${escapeHTML(p.light||"Qeyd yoxdur")}<br>📝 ${escapeHTML(p.note||"Qeyd yoxdur")}</div><div class="actions"><button class="water" onclick="waterPlant(${p.id})">💧 Suladım</button><button class="quick-fert" onclick="fertilizePlant(${p.id})">🧪 Gübrə verildi</button></div><div class="actions-secondary"><button class="edit" aria-label="Redaktə et" onclick="editPlant(${p.id})">✏️ Redaktə</button><button class="primary" aria-label="Profil" onclick="openProfile(${p.id})">👤 Profil</button></div></div></div>`;
   });
-  updateStats();renderCareAlerts();
+  updateStats();renderCareAlerts();renderGlobalAchievements();
 }
 function updateStats(){
   document.getElementById("totalPlants").textContent=plants.length;
@@ -220,26 +232,59 @@ function openProfile(id){
   const p=plants.find(x=>x.id===id);if(!p)return;currentProfileId=id;
   const photo=p.image?`<img alt="${escapeHTML(p.name)}" src="${p.image}">`:`<div class="profile-placeholder">🌿</div>`;
   const hist=(p.history||[]).slice(0,20).map(h=>`<div class="history-item"><b>${new Date(h.date).toLocaleDateString("az-AZ")}</b> — ${escapeHTML(h.text)}</div>`).join("")||"<div class='history-item'>Hələ tarixçə yoxdur.</div>";
-  const probs=(p.problems||[]).map(x=>`<div class="problem-item ${x.resolved?'resolved':''}"><b>${escapeHTML(x.type)}</b><br>${escapeHTML(x.treatment||"Müalicə qeydi yoxdur")}<br><small>${new Date(x.date).toLocaleDateString("az-AZ")} ${x.resolved?"— ✅ Həll olunub":"— 🔴 Aktiv"}</small></div>`).join("")||"<div class='history-item'>Problem qeydə alınmayıb.</div>";
+  const probs=(p.problems||[]).map((x,i)=>`<div class="problem-item ${x.resolved?'resolved':''}"><b>${escapeHTML(x.type)}</b><br>${escapeHTML(x.treatment||"Müalicə qeydi yoxdur")}<br><small>${new Date(x.date).toLocaleDateString("az-AZ")} ${x.resolved?"— ✅ Həll olunub":"— 🔴 Aktiv"}</small><br><button class="edit" onclick="openProblem(${p.id},${i})">✏️ Redaktə et</button></div>`).join("")||"<div class='history-item'>Problem qeydə alınmayıb.</div>";
   document.getElementById("profileTitle").textContent="🌿 "+p.name;
-  document.getElementById("profileBody").innerHTML=`<div class="profile-top">${photo}<div class="profile-meta"><h2>${escapeHTML(p.name)}</h2><div class="status ${p.status==="healthy"?"green":p.status==="warning"?"yellow":"red"}">${p.status==="healthy"?"💚 Sağlam":p.status==="warning"?"🟡 Nəzarət lazımdır":"🔴 Problemli"}</div><button class="primary" onclick="openProblem(${p.id})">🐛 Problem əlavə et</button></div></div><div class="profile-grid"><div class="profile-item">💧 Son suvarma<br><b>${p.lastWater||"Qeyd yoxdur"}</b></div><div class="profile-item">🧪 Son gübrə<br><b>${p.lastFertilizer||"Qeyd yoxdur"}</b></div><div class="profile-item">☀️ İşıq<br><b>${escapeHTML(p.light||"Qeyd yoxdur")}</b></div><div class="profile-item">📝 Qeyd<br><b>${escapeHTML(p.note||"Qeyd yoxdur")}</b></div></div><div class="history"><h3>📜 Qulluq tarixçəsi</h3>${hist}</div><div class="history"><h3>🐛 Problemlər və müalicə</h3>${probs}</div><div class="history"><h3>🏆 Nailiyyətlər</h3>${achievementHTML(p)}</div>`;
+  document.getElementById("profileBody").innerHTML=`<div class="profile-top">${photo}<div class="profile-meta"><h2>${escapeHTML(p.name)}</h2><div class="status ${p.status==="healthy"?"green":p.status==="warning"?"yellow":"red"}">${p.status==="healthy"?"💚 Sağlam":p.status==="warning"?"🟡 Nəzarət lazımdır":"🔴 Problemli"}</div><button class="primary" onclick="openProblem(${p.id})">🐛 Problem əlavə et</button></div></div><div class="profile-grid"><div class="profile-item">💧 Son suvarma<br><b>${p.lastWater||"Qeyd yoxdur"}</b></div><div class="profile-item">🧪 Son gübrə<br><b>${p.lastFertilizer||"Qeyd yoxdur"}</b></div><div class="profile-item">☀️ İşıq<br><b>${escapeHTML(p.light||"Qeyd yoxdur")}</b></div><div class="profile-item">📝 Qeyd<br><b>${escapeHTML(p.note||"Qeyd yoxdur")}</b></div></div><div class="history"><h3>📜 Qulluq tarixçəsi</h3>${hist}</div><div class="history"><h3>🐛 Problemlər və müalicə</h3>${probs}</div>`;
   showModal("profileModal");
 }
 function closeProfile(){hideModal("profileModal");currentProfileId=null}
 function profileOutside(e){if(e.target.id==="profileModal")closeProfile()}
-function openProblem(id){document.getElementById("problemPlantId").value=id;document.getElementById("problemTreatment").value="";document.getElementById("problemResolved").checked=false;showModal("problemModal")}
+function openProblem(id,editIndex){
+  const p=plants.find(x=>x.id===id);if(!p)return;
+  const existing=Number.isInteger(editIndex)?p.problems?.[editIndex]:null;
+  document.getElementById("problemPlantId").value=id;
+  document.getElementById("problemEditIndex").value=existing?String(editIndex):"";
+  document.getElementById("problemType").value=existing?.type||document.getElementById("problemType").options[0].value;
+  document.getElementById("problemTreatment").value=existing?.treatment||"";
+  document.getElementById("problemResolved").checked=!!existing?.resolved;
+  document.getElementById("problemModalTitle").textContent=existing?"✏️ Problemi redaktə et":"🐛 Problem və müalicə";
+  showModal("problemModal");
+}
 function closeProblem(){hideModal("problemModal")}
 function problemOutside(e){if(e.target.id==="problemModal")closeProblem()}
 async function saveProblem(){
   const id=Number(document.getElementById("problemPlantId").value),p=plants.find(x=>x.id===id);if(!p)return;
-  p.problems=p.problems||[];const type=document.getElementById("problemType").value,treatment=document.getElementById("problemTreatment").value.trim(),resolved=document.getElementById("problemResolved").checked;
-  p.problems.unshift({date:new Date().toISOString(),type,treatment,resolved});if(!resolved)p.status="problem";logEvent(p,"problem",`${type} — ${treatment||"problem qeydə alındı"}`);
-  const ok=await writePlant(p,"Problemin yadda saxlanması");if(ok){renderPlants();closeProblem();openProfile(id);}
+  p.problems=p.problems||[];
+  const type=document.getElementById("problemType").value,treatment=document.getElementById("problemTreatment").value.trim(),resolved=document.getElementById("problemResolved").checked;
+  const rawIndex=document.getElementById("problemEditIndex").value;
+  if(rawIndex!==""&&p.problems[Number(rawIndex)]){
+    const idx=Number(rawIndex);p.problems[idx]={...p.problems[idx],type,treatment,resolved};
+    logEvent(p,"problem",`✏️ ${type} — redaktə edildi${resolved?" (həll olundu)":""}`);
+  }else{
+    p.problems.unshift({date:new Date().toISOString(),type,treatment,resolved});
+    logEvent(p,"problem",`${type} — ${treatment||"problem qeydə alındı"}`);
+  }
+  syncProblemStatus(p);
+  const ok=await writePlant(p,"Problemin yadda saxlanması");
+  if(ok){renderPlants();closeProblem();openProfile(id);}
 }
 function achievementHTML(p){
   const a=[["🌱","İlk bitki",plants.length>=1],["🌿","5 bitki",plants.length>=5],["🌳","10 bitki",plants.length>=10],["💧","İlk suvarma",(p.history||[]).some(h=>h.type==="water")],["🧪","İlk gübrələmə",(p.history||[]).some(h=>h.type==="fertilizer")],["📜","5 qulluq qeydi",(p.history||[]).length>=5],["📷","Foto əlavə edildi",!!p.image],["🐛","Problemi həll etdi",(p.problems||[]).some(x=>x.resolved)]];
   return `<div class="achievement-grid">${a.map(x=>`<div class="achievement ${x[2]?"unlocked":""}">${x[0]}<b>${x[1]}</b>${x[2]?"🏆":"🔒"}</div>`).join("")}</div>`;
 }
+function togglePanel(name){
+  const panels={notif:"notifPanel",stats:"statsPanel",achieve:"achievePanel"},btns={notif:"notifBtn",stats:"statsBtn",achieve:"achieveBtn"};
+  if(!panels[name])return;
+  const target=document.getElementById(panels[name]),willOpen=!target.classList.contains("active");
+  Object.keys(panels).forEach(k=>{document.getElementById(panels[k]).classList.remove("active");document.getElementById(btns[k]).classList.remove("on");});
+  if(willOpen){target.classList.add("active");document.getElementById(btns[name]).classList.add("on");}
+}
+function globalAchievements(){
+  const allHistory=plants.flatMap(p=>p.history||[]);
+  const a=[["🌱","İlk bitki",plants.length>=1],["🌿","5 bitki",plants.length>=5],["🌳","10 bitki",plants.length>=10],["💧","İlk suvarma",allHistory.some(h=>h.type==="water")],["🧪","İlk gübrələmə",allHistory.some(h=>h.type==="fertilizer")],["📜","5 qulluq qeydi",allHistory.length>=5],["📷","Foto əlavə edildi",plants.some(p=>!!p.image)],["🐛","Problemi həll etdi",plants.some(p=>(p.problems||[]).some(x=>x.resolved))]];
+  return `<div class="achievement-grid">${a.map(x=>`<div class="achievement ${x[2]?"unlocked":""}">${x[0]}<b>${x[1]}</b>${x[2]?"🏆":"🔒"}</div>`).join("")}</div>`;
+}
+function renderGlobalAchievements(){const el=document.getElementById("globalAchieveGrid");if(el)el.innerHTML=globalAchievements();}
 function renderCareAlerts(){
   const box=document.getElementById("careAlerts"),alerts=[];
   plants.forEach(p=>{
