@@ -154,3 +154,41 @@ input:focus,select:focus{border-color:#9bb99d;box-shadow:0 0 0 4px rgba(111,152,
 button,a,.plant,.tool-btn,.modal,.modal-overlay,.plant-photo,.section,.care-alert,input,select{transition:color .22s ease,background-color .22s ease,border-color .22s ease,box-shadow .25s ease,transform .25s cubic-bezier(.2,.75,.25,1),opacity .22s ease}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid rgba(111,152,122,.30);outline-offset:2px}
 @media(prefers-reduced-motion:reduce){button,a,.plant,.tool-btn,.modal,.modal-overlay,.plant-photo,.section,.care-alert,input,select{transition:none!important}}
+
+
+/* GRADIENT HEADER FADE + SOFT GLASS PLANT CARDS */
+header{
+  background:linear-gradient(
+    180deg,
+    #315a46 0%,
+    #527e60 34%,
+    #83a98a 62%,
+    #c6d9c5 84%,
+    #fcfcf8 100%
+  );
+  box-shadow:none;
+  padding-bottom:48px;
+}
+header:before,header:after{
+  border-color:rgba(255,255,255,.17);
+}
+.plant{
+  background:rgba(255,255,255,.72);
+  border:1px solid rgba(190,211,190,.62);
+  border-radius:23px;
+  -webkit-backdrop-filter:blur(14px);
+  backdrop-filter:blur(14px);
+  box-shadow:0 10px 30px rgba(49,80,58,.07);
+}
+.plant:hover{
+  background:rgba(255,255,255,.84);
+  border-color:rgba(160,193,164,.78);
+  box-shadow:0 17px 38px rgba(49,80,58,.12);
+}
+.plant-content{
+  background:rgba(255,255,255,.28);
+}
+@media(max-width:650px){
+  header{padding-bottom:42px}
+  .plant{border-radius:21px}
+}
