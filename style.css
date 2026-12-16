@@ -130,3 +130,27 @@ header{padding:30px 20px 33px}.container{padding:19px 15px 30px}.top-tools{displ
 .filters{gap:8px}.filters select{min-width:0}.section{padding:17px}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* LIGHTER SAGE PALETTE + SMOOTH MICRO-INTERACTIONS */
+:root{--forest:#416d55;--forest-deep:#315a46;--leaf:#6e987a;--cream:#fcfcf8;--ink:#2e4035;--line:#e9eee7;--shadow:0 10px 28px rgba(49,80,58,.055);--shadow-hover:0 16px 34px rgba(49,80,58,.10)}
+html,body{background:#fcfcf8}
+body{background:radial-gradient(ellipse at 12% 0%,rgba(228,239,224,.52),transparent 36rem),#fcfcf8}
+header{background:linear-gradient(115deg,#416d55 0%,#5f896c 58%,#82a68a 100%);box-shadow:0 6px 22px rgba(49,80,58,.10);padding-top:34px;padding-bottom:36px}
+header:before,header:after{border-color:rgba(255,255,255,.13)}
+header h1{color:#fff}
+.container{padding-top:24px}
+.plant,.section,.tool-panel,.smart-bar{background-color:rgba(255,255,255,.94)}
+.plant{border-color:#e8eee6}
+.plant:hover{border-color:#d4e2d3}
+.tool-btn{background:rgba(255,255,255,.94);border-color:#e6ece4;color:#486451}
+.tool-btn.on{background:#547d60;border-color:#547d60;color:#fff}
+.primary,.fertilizer-button{background:#5b8465;box-shadow:0 4px 11px rgba(65,109,85,.12)}
+.primary:hover,.fertilizer-button:hover{background:#4d7559}
+input,select{border-color:#e4ebe2}
+input:focus,select:focus{border-color:#9bb99d;box-shadow:0 0 0 4px rgba(111,152,122,.10)}
+.modal-overlay{background:rgba(39,59,45,.43)}
+.modal{box-shadow:0 24px 70px rgba(40,65,47,.20)}
+.site-footer{background:#416d55}
+button,a,.plant,.tool-btn,.modal,.modal-overlay,.plant-photo,.section,.care-alert,input,select{transition:color .22s ease,background-color .22s ease,border-color .22s ease,box-shadow .25s ease,transform .25s cubic-bezier(.2,.75,.25,1),opacity .22s ease}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid rgba(111,152,122,.30);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){button,a,.plant,.tool-btn,.modal,.modal-overlay,.plant-photo,.section,.care-alert,input,select{transition:none!important}}
