@@ -9,7 +9,92 @@ const firebaseConfig={
 };
 firebase.initializeApp(firebaseConfig);
 const db=firebase.firestore();
-const plantsCollection=db.collection("plants");
+
+function setAuthMessage(message,isError=true){
+  const el=document.getElementById("authMessage");
+  el.textContent=message||"";
+  el.className="auth-message "+(isError?"error":"success");
+}
+function toggleAuthMode(){
+  authMode=authMode==="login"?"register":"login";
+  const registering=authMode==="register";
+  document.getElementById("authTitle").textContent=registering?"Hesab yarat":"Xoş gəlmisən";
+  document.getElementById("authSubtitle").textContent=registering?"Plant OS-a qoşul və bitkilərini şəxsi hesabında saxla.":"Bitkilərini idarə etmək üçün hesabına daxil ol.";
+  document.getElementById("displayNameField").style.display=registering?"block":"none";
+  document.getElementById("authName").required=registering;
+  document.getElementById("authPassword").autocomplete=registering?"new-password":"current-password";
+  document.getElementById("authSubmit").textContent=registering?"Qeydiyyatdan keç":"Daxil ol";
+  document.getElementById("authModeToggle").textContent=registering?"Artıq hesabın var? Daxil ol":"Hesabın yoxdur? Qeydiyyatdan keç";
+  setAuthMessage("");
+}
+async function handleAuthSubmit(event){
+  event.preventDefault();
+  const email=document.getElementById("authEmail").value.trim();
+  const password=document.getElementById("authPassword").value;
+  const button=document.getElementById("authSubmit");
+  button.disabled=true;
+  button.textContent=authMode==="register"?"Hesab yaradılır…":"Daxil olunur…";
+  setAuthMessage("");
+  try{
+    if(authMode==="register"){
+      const name=document.getElementById("authName").value.trim();
+      if(!name)throw new Error("Adını daxil et.");
+      const credential=await firebase.auth().createUserWithEmailAndPassword(email,password);
+      await credential.user.updateProfile({displayName:name});
+    }else{
+      await firebase.auth().signInWithEmailAndPassword(email,password);
+    }
+  }catch(error){
+    const messages={
+      "auth/email-already-in-use":"Bu e-poçtla artıq hesab mövcuddur.",
+      "auth/invalid-email":"E-poçt ünvanı düzgün deyil.",
+      "auth/weak-password":"Şifrə ən azı 6 simvol olmalıdır.",
+      "auth/user-not-found":"Bu e-poçtla hesab tapılmadı.",
+      "auth/wrong-password":"Şifrə yanlışdır.",
+      "auth/invalid-credential":"E-poçt və ya şifrə yanlışdır.",
+      "auth/too-many-requests":"Çoxsaylı cəhd edildi. Bir az sonra yenidən yoxla.",
+      "auth/network-request-failed":"İnternet bağlantısını yoxla."
+    };
+    setAuthMessage(messages[error.code]||error.message||"Əməliyyat alınmadı.");
+  }finally{
+    button.disabled=false;
+    button.textContent=authMode==="register"?"Qeydiyyatdan keç":"Daxil ol";
+  }
+}
+async function resetPassword(){
+  const email=document.getElementById("authEmail").value.trim();
+  if(!email){setAuthMessage("Şifrə bərpa linki üçün əvvəlcə e-poçt ünvanını yaz.");return;}
+  try{
+    await firebase.auth().sendPasswordResetEmail(email);
+    setAuthMessage("Şifrə bərpa linki e-poçt ünvanına göndərildi.",false);
+  }catch(error){setAuthMessage(error.code==="auth/user-not-found"?"Bu e-poçtla hesab tapılmadı.":error.message);}
+}
+async function logoutUser(){
+  try{await firebase.auth().signOut();}
+  catch(error){alert("Çıxış mümkün olmadı: "+error.message);}
+}
+firebase.auth().onAuthStateChanged(user=>{
+  currentUser=user;
+  const authScreen=document.getElementById("authScreen");
+  const appShell=document.getElementById("appShell");
+  if(unsubscribePlants){unsubscribePlants();unsubscribePlants=null;}
+  if(!user){
+    plants=[];
+    plantsCollection=null;
+    appShell.style.display="none";
+    authScreen.style.display="flex";
+    return;
+  }
+  plantsCollection=db.collection("users").doc(user.uid).collection("plants");
+  document.getElementById("currentUserLabel").textContent=user.displayName||user.email||"İstifadəçi";
+  authScreen.style.display="none";
+  appShell.style.display="block";
+  startFirestoreListener();
+});
+
+let plantsCollection=null;
+let currentUser=null;
+let authMode="login";
 
 let plants=[];
 let currentImage=null;
@@ -146,7 +231,7 @@ function syncProblemStatus(p){
   else if(p.status==="problem"){p.status=p.statusBeforeProblem||"warning";delete p.statusBeforeProblem;}
 }
 
-async async function waterPlant(id){
+async function waterPlant(id){
   const p=plants.find(x=>x.id===id);if(!p)return;
   p.lastWater=todayISO();logEvent(p,"water","💧 Suvarıldı");
   const ok=await writePlant(p,"Suvarma");if(ok)renderPlants();
@@ -372,4 +457,3 @@ function startFirestoreListener(){
 
 document.getElementById("npkType").innerHTML=Object.entries(fertilizerProfiles).map(([k,v])=>`<option value="${k}">${v.label} — ${v.grams} g / ${v.water} L</option>`).join("");
 refreshNetworkStatus();
-startFirestoreListener();
